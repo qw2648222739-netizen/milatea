@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>点奶茶</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", sans-serif; background:#fdf6f0; margin:0; padding:24px; }
+  .card { max-width:480px; margin:0 auto; background:#fff; border-radius:16px; padding:24px; box-shadow:0 4px 20px rgba(0,0,0,.06); }
+  h1 { font-size:20px; margin:0 0 20px; color:#5a3e2b; text-align:center; }
+  label { display:block; font-size:14px; color:#7a5c44; margin:14px 0 6px; }
+  input, select, textarea { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e8d9cc; border-radius:10px; font-size:15px; background:#fffaf6; }
+  textarea { resize:vertical; min-height:60px; }
+  button { width:100%; margin-top:22px; padding:13px; border:none; border-radius:12px; background:#c98a5e; color:#fff; font-size:16px; cursor:pointer; }
+  button:disabled { background:#ddd; }
+  .msg { text-align:center; margin-top:12px; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🧋 点奶茶</h1>
+
+  <label>备注（选填，放最上面）</label>
+  <textarea id="remark" placeholder="比如：少冰、分开装、不要吸管…"></textarea>
+
+  <label>奶茶品种</label>
+  <select id="drink">
+    <optgroup label="摩登果奶（果奶区）">
+      <option value="针王橘子（首创）|19/22">针王橘子（首创） 19/22元</option>
+      <option value="针王苹果（首创）|19/22">针王苹果（首创） 19/22元</option>
+      <option value="针王葡萄（首创）|19/22">针王葡萄（首创） 19/22元</option>
+    </optgroup>
+    <optgroup label="人气开心果">
+      <option value="开心果茉莉椰（升级）|20">开心果茉莉椰（升级） 20元</option>
+      <option value="开心小兰花|21">开心小兰花 21元</option>
+    </optgroup>
+    <optgroup label="特调咸抹茶">
+      <option value="抹茶白兰|23">抹茶白兰 23元</option>
+      <option value="抹茶针王|23">抹茶针王 23元</option>
+    </optgroup>
+    <optgroup label="花香鲜奶茶">
+      <option value="茉莉奶白（招牌）|16/20">茉莉奶白（招牌） 16/20元</option>
+      <option value="茉莉针王|17/21">茉莉针王 17/21元</option>
+      <option value="白兰|17/21">白兰 17/21元</option>
+      <option value="栀子奶白|16/20">栀子奶白 16/20元</option>
+    </optgroup>
+    <optgroup label="花香冰茶">
+      <option value="针王冰茶|13">针王冰茶 13元</option>
+      <option value="茉莉椰冰茶|17">茉莉椰冰茶 17元</option>
+    </optgroup>
+  </select>
+
+  <label>杯型</label>
+  <select id="size">
+    <option>中杯</option>
+    <option>大杯</option>
+  </select>
+
+  <label>温度</label>
+  <select id="temperature">
+    <option>冰</option>
+    <option>少冰</option>
+    <option>去冰</option>
+    <option>热</option>
+  </select>
+
+  <label>糖度</label>
+  <select id="sugar">
+    <option>全糖</option>
+    <option>七分糖</option>
+    <option>半糖</option>
+    <option>三分糖</option>
+    <option>无糖</option>
+  </select>
+
+  <label>数量</label>
+  <input id="quantity" type="number" min="1" value="1">
+
+  <button id="submit">提交订单</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://xsfotjwdfzmqeyibhfsw.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhzZm90andkZnptcWV5aWJoZnN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MzQ0MzUsImV4cCI6MjExNDIxMDQzNX0.8ZTMjmwQSy2gK7N8Cgb1uN-Nw5hGAKcZdMz2oXM-JQw';
+
+const drinkSelect = document.getElementById('drink');
+const sizeSelect = document.getElementById('size');
+
+function updateSizeOptions() {
+  const pricePart = (drinkSelect.value.split('|')[1] || '');
+  sizeSelect.innerHTML = '';
+  if (pricePart.includes('/')) {
+    sizeSelect.innerHTML = '<option value="中杯">中杯</option><option value="大杯">大杯</option>';
+    sizeSelect.disabled = false;
+  } else {
+    sizeSelect.innerHTML = '<option value="大杯">大杯</option>';
+    sizeSelect.disabled = true;
+  }
+}
+drinkSelect.onchange = updateSizeOptions;
+updateSizeOptions();
+
+document.getElementById('submit').onclick = async () => {
+  const btn = document.getElementById('submit');
+  const msg = document.getElementById('msg');
+  btn.disabled = true;
+  msg.textContent = '提交中…';
+
+  const body = {
+    remark: document.getElementById('remark').value.trim(),
+    drink: drinkSelect.value.split('|')[0],
+    size: sizeSelect.value,
+    temperature: document.getElementById('temperature').value,
+    sugar: document.getElementById('sugar').value,
+    quantity: parseInt(document.getElementById('quantity').value) || 1
+  };
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Prefer': 'return=minimal'
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) throw new Error(await res.text());
+
+    msg.textContent = '✅ 已提交！';
+    msg.style.color = '#2e7d32';
+    document.getElementById('remark').value = '';
+    document.getElementById('quantity').value = 1;
+  } catch (e) {
+    msg.textContent = '❌ 提交失败：' + e.message;
+    msg.style.color = '#c62828';
+  } finally {
+    btn.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
