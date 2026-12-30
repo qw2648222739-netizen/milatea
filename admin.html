@@ -6,13 +6,14 @@
 <title>奶茶订单后台</title>
 <style>
   body { font-family: -apple-system, "PingFang SC", sans-serif; background:#f7f3ef; margin:0; padding:24px; }
-  .wrap { max-width:1000px; margin:0 auto; }
+  .wrap { max-width:1100px; margin:0 auto; }
   .login { max-width:320px; margin:80px auto; background:#fff; border-radius:16px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,.06); }
   .login h1 { font-size:18px; text-align:center; color:#5a3e2b; margin:0 0 18px; }
   input { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e8d9cc; border-radius:10px; font-size:15px; }
-  button { padding:10px 16px; border:none; border-radius:10px; background:#c98a5e; color:#fff; cursor:pointer; font-size:14px; }
+  button { padding:8px 14px; border:none; border-radius:8px; background:#c98a5e; color:#fff; cursor:pointer; font-size:14px; }
+  button.danger { background:#d9534f; }
   #app { display:none; }
-  .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:8px; }
   .topbar h1 { font-size:20px; color:#5a3e2b; margin:0; }
   .btnrow { display:flex; gap:8px; }
   table { width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; }
@@ -37,6 +38,7 @@
     <div class="btnrow">
       <button onclick="loadOrders()">刷新</button>
       <button onclick="exportCSV()">导出 CSV</button>
+      <button class="danger" onclick="clearAll()">清空全部</button>
     </div>
   </div>
   <div id="list"></div>
@@ -93,6 +95,7 @@ function render() {
       <td>${escapeHtml(o.temperature)}</td>
       <td>${escapeHtml(o.sugar)}</td>
       <td>${o.quantity}</td>
+      <td><button class="danger" onclick="deleteOrder(${o.id})">删除</button></td>
     </tr>
   `).join('');
 
@@ -101,12 +104,46 @@ function render() {
       <thead>
         <tr>
           <th>时间</th><th>备注</th><th>品种</th><th>杯型</th>
-          <th>温度</th><th>糖度</th><th>数量</th>
+          <th>温度</th><th>糖度</th><th>数量</th><th>操作</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
     </table>
   `;
+}
+
+async function deleteOrder(id) {
+  if (!confirm('确定删除这条订单？')) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${id}`, {
+      method: 'DELETE',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+    if (!res.ok) throw new Error(await res.text());
+    loadOrders();
+  } catch (e) {
+    alert('删除失败：' + e.message);
+  }
+}
+
+async function clearAll() {
+  if (!confirm('确定清空全部订单？此操作不可恢复')) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=gt.0`, {
+      method: 'DELETE',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+    if (!res.ok) throw new Error(await res.text());
+    loadOrders();
+  } catch (e) {
+    alert('清空失败：' + e.message);
+  }
 }
 
 function escapeHtml(s) {
