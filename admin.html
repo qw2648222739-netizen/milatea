@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>奶茶订单后台</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", sans-serif; background:#f7f3ef; margin:0; padding:24px; }
+  .wrap { max-width:1000px; margin:0 auto; }
+  .login { max-width:320px; margin:80px auto; background:#fff; border-radius:16px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,.06); }
+  .login h1 { font-size:18px; text-align:center; color:#5a3e2b; margin:0 0 18px; }
+  input { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e8d9cc; border-radius:10px; font-size:15px; }
+  button { padding:10px 16px; border:none; border-radius:10px; background:#c98a5e; color:#fff; cursor:pointer; font-size:14px; }
+  #app { display:none; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .topbar h1 { font-size:20px; color:#5a3e2b; margin:0; }
+  .btnrow { display:flex; gap:8px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; }
+  th, td { padding:10px 12px; text-align:left; font-size:14px; border-bottom:1px solid #f0e6dc; }
+  th { background:#fdf6f0; color:#7a5c44; }
+  tr:hover td { background:#fffaf6; }
+  .empty { text-align:center; color:#aaa; padding:40px; }
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <h1>🔒 后台登录</h1>
+  <input id="pwd" type="password" placeholder="输入密码">
+  <button style="width:100%;margin-top:12px" onclick="login()">进入</button>
+  <div id="err" style="color:#c62828;font-size:13px;margin-top:8px;text-align:center"></div>
+</div>
+
+<div id="app" class="wrap">
+  <div class="topbar">
+    <h1>🧋 奶茶订单列表</h1>
+    <div class="btnrow">
+      <button onclick="loadOrders()">刷新</button>
+      <button onclick="exportCSV()">导出 CSV</button>
+    </div>
+  </div>
+  <div id="list"></div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://xsfotjwdfzmqeyibhfsw.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhzZm90andkZnptcWV5aWJoZnN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MzQ0MzUsImV4cCI6MjExNDIxMDQzNX0.8ZTMjmwQSy2gK7N8Cgb1uN-Nw5hGAKcZdMz2oXM-JQw';
+const PASSWORD = '111111';
+
+let orders = [];
+
+function login() {
+  const p = document.getElementById('pwd').value;
+  if (p === PASSWORD) {
+    document.getElementById('login').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    loadOrders();
+  } else {
+    document.getElementById('err').textContent = '密码错误';
+  }
+}
+
+async function loadOrders() {
+  const list = document.getElementById('list');
+  list.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=*&order=created_at.desc`, {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+    if (!res.ok) throw new Error(await res.text());
+    orders = await res.json();
+    render();
+  } catch (e) {
+    list.innerHTML = `<div class="empty">加载失败：${e.message}</div>`;
+  }
+}
+
+function render() {
+  const list = document.getElementById('list');
+  if (!orders.length) {
+    list.innerHTML = '<div class="empty">还没有订单</div>';
+    return;
+  }
+  const rows = orders.map(o => `
+    <tr>
+      <td>${o.created_at ? new Date(o.created_at).toLocaleString('zh-CN') : ''}</td>
+      <td>${escapeHtml(o.remark || '')}</td>
+      <td>${escapeHtml(o.drink)}</td>
+      <td>${escapeHtml(o.size)}</td>
+      <td>${escapeHtml(o.temperature)}</td>
+      <td>${escapeHtml(o.sugar)}</td>
+      <td>${o.quantity}</td>
+    </tr>
+  `).join('');
+
+  list.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th><th>备注</th><th>品种</th><th>杯型</th>
+          <th>温度</th><th>糖度</th><th>数量</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function exportCSV() {
+  if (!orders.length) { alert('没有订单可导出'); return; }
+  const header = ['时间','备注','品种','杯型','温度','糖度','数量'];
+  const rows = orders.map(o => [
+    o.created_at ? new Date(o.created_at).toLocaleString('zh-CN') : '',
+    o.remark || '',
+    o.drink,
+    o.size,
+    o.temperature,
+    o.sugar,
+    o.quantity
+  ]);
+  const csv = '\uFEFF' + [header, ...rows]
+    .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `奶茶订单_${new Date().toLocaleDateString('zh-CN')}.csv`;
+  a.click();
+}
+</script>
+</body>
+</html>
